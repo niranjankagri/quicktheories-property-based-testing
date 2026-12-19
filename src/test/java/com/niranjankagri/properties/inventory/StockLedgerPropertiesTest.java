@@ -1,6 +1,7 @@
 package com.niranjankagri.properties.inventory;
 
 import com.niranjankagri.properties.generators.LedgerCommands.Model;
+import org.quicktheories.core.Gen;
 import org.quicktheories.core.stateful.Sequential;
 import org.testng.annotations.Test;
 
@@ -8,6 +9,7 @@ import static com.niranjankagri.properties.generators.LedgerCommands.sequences;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.quicktheories.QuickTheory.qt;
+import static org.quicktheories.generators.SourceDSL.integers;
 
 /**
  * Stateful properties of {@link StockLedger}: random sequences of restock, reserve, release and ship calls.
@@ -45,5 +47,30 @@ public class StockLedgerPropertiesTest {
                 assertThat(ledger.onHand()).as("on hand after %s", command).isNotNegative();
             }
         });
+    }
+
+    /**
+     * The command sequences use quantities of 1 to 20, so they never come near the largest int. This property does:
+     * its quantities cover the whole int range, so many pairs add up to more than an int can hold.
+     */
+    @Test(description = "Any two restocks either add up exactly or the second is refused and changes nothing")
+    public void restockNeverOverflows() {
+        qt().forAll(anyQuantity(), anyQuantity()).checkAssert((first, second) -> {
+            StockLedger ledger = new StockLedger();
+            ledger.restock(first);
+            long expected = (long) first + second;
+
+            if (expected <= Integer.MAX_VALUE) {
+                ledger.restock(second);
+                assertThat(ledger.onHand()).isEqualTo((int) expected);
+            } else {
+                assertThatIllegalStateException().isThrownBy(() -> ledger.restock(second));
+                assertThat(ledger.onHand()).isEqualTo(first);
+            }
+        });
+    }
+
+    private static Gen<Integer> anyQuantity() {
+        return integers().between(1, Integer.MAX_VALUE);
     }
 }

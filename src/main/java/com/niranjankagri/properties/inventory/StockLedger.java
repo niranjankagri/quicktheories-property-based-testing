@@ -19,9 +19,16 @@ public final class StockLedger {
     private int onHand;
     private int reserved;
 
-    /** @throws IllegalArgumentException for a quantity below 1 */
+    /**
+     * @throws IllegalArgumentException for a quantity below 1
+     * @throws IllegalStateException    when the total would no longer fit in an int (nothing changes)
+     */
     public void restock(int quantity) {
         requirePositive(quantity);
+        // Subtract instead of add: onHand + quantity would overflow to a negative number before it could be compared
+        if (quantity > Integer.MAX_VALUE - onHand) {
+            throw new IllegalStateException("Cannot restock " + quantity + ", already " + onHand + " on hand");
+        }
         onHand += quantity;
     }
 
