@@ -5,7 +5,7 @@ TestNG. Instead of a few hand-picked examples, each test states a rule that must
 ("the shares add up to the total"), and QuickTheories checks it on 1,000 generated inputs per run. When a rule
 breaks, it **shrinks** the failing input to the smallest one that still fails.
 
-**27 tests, 0 failures**, about 11 seconds (Java 21, QuickTheories 0.26, TestNG 7.12). The weekly CI run checks
+**28 tests, 0 failures**, about 11 seconds (Java 21, QuickTheories 0.26, TestNG 7.12). The weekly CI run checks
 20,000 inputs per property (about 24 seconds locally).
 
 This complements [pit-mutation-testing](https://github.com/niranjankagri/pit-mutation-testing): PIT changes the
@@ -37,7 +37,7 @@ properties can fail at all (change `<=` to `<` in `BookingCalendar.busy`, run th
 | `money/BillSplitter` | shares add up to the total · one share per person · shares differ by at most 1 cent · largest share first · one person pays everything · negative totals and 0 people refused | 100.00 / 3 = 33.34, 33.33, 33.33 |
 | `calendar/BookingCalendar` | busy time covers exactly the booked minutes · busy slots sorted, never overlapping or touching · merging twice = merging once · input order does not matter · inside opening hours every minute is free xor booked · free slots stay inside opening hours | three overlapping/touching slots merge into one |
 | `text/RunLengthCodec` | round trip for any text (all of Unicode, digits, the `:` separator, emoji) · encoded size follows the runs · bad input only ever throws `IllegalArgumentException` | `aaab` = `3:a1:b` |
-| `inventory/StockLedger` | **stateful**: after every step of a random call sequence the ledger equals a simple model · nothing ever negative | reserve, ship, release by hand |
+| `inventory/StockLedger` | **stateful**: after every step of a random call sequence the ledger equals a simple model · nothing ever negative · two restocks of any size add up exactly or the second is refused | reserve, ship, release by hand |
 
 Techniques used:
 
@@ -82,6 +82,7 @@ TestNG 7.12 here, but shrinking has limits:
 | The first CI run was green although a test had failed | `./mvnw test \| tee maven.log` returns `tee`'s exit code. GitHub's default `bash -e` has no `pipefail`; the step now sets it |
 | A shrunk value pinned on Java 27 differed on Java 21 | Pinned only values from single-source generators (see Limits) |
 | "Bad input only throws IllegalArgumentException" needed real limits | `RunLengthCodec` now refuses runs over 7 digits and non-ASCII digits (`Character.isDigit` accepts other scripts' digits) |
+| `StockLedger.restock` could overflow to negative stock, and 20,000 generated sequences never noticed | The sequences use quantities of 1 to 20, so "not enough stock" is common but the largest `int` is never near. `restockNeverOverflows` generates quantities over the whole `int` range; a property only covers what its generator can produce |
 
 ## Reproducing a failure
 
@@ -106,7 +107,7 @@ Run again with that seed to get the same inputs (checked: the same seed gave the
 Needs Java 21+.
 
 ```bash
-./mvnw test                          # 27 tests, 1,000 examples per property
+./mvnw test                          # 28 tests, 1,000 examples per property
 ./mvnw test -Dqt.examples=20000      # deeper, like the weekly CI run
 ./mvnw test -Dtest=ShrinkingDemoTest # the shrinking demos; table in target/shrinking-report.md
 ```
